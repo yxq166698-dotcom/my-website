@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#b9b9b9">
+  <title></title>
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      min-width: 320px;
+      min-height: 100vh;
+      margin: 0;
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      background: #b9b9b9;
+    }
+
+    button { font: inherit; }
+
+    .site-shell {
+      width: min(calc(100vw - 24px), calc((100vh - 24px) * 1.4140625));
+      margin: 12px;
+    }
+
+    .screen { display: none; }
+    .screen.active { display: block; }
+
+    .art-stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1086 / 768;
+      overflow: hidden;
+      isolation: isolate;
+      background: #111;
+      box-shadow: 0 16px 48px rgba(37, 34, 30, .2);
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .doll-stage { aspect-ratio: 1152 / 768; }
+
+    .full-art {
+      position: absolute;
+      inset: 0;
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: fill;
+      pointer-events: none;
+      -webkit-user-drag: none;
+    }
+
+    .arrow-art {
+      z-index: 1;
+      opacity: .94;
+      transition: filter .2s ease, transform .2s ease;
+    }
+
+    .arrow-hitbox {
+      position: absolute;
+      z-index: 3;
+      top: 58%;
+      left: 34%;
+      width: 26%;
+      height: 37%;
+      padding: 0;
+      border: 0;
+      border-radius: 45%;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    .arrow-hitbox:hover + .arrow-art,
+    .arrow-hitbox:focus-visible + .arrow-art {
+      filter: drop-shadow(0 0 12px rgba(255,255,255,.95));
+      transform: translateY(-4px);
+    }
+
+    .arrow-hitbox:focus-visible,
+    .item-hitbox:focus-visible,
+    .back-button:focus-visible {
+      outline: 3px solid #fff5cd;
+      outline-offset: -4px;
+    }
+
+    .interactive-scene { background: #858585; }
+
+    .object-art {
+      z-index: 1;
+      opacity: 0;
+      transition: opacity .16s ease, filter .16s ease;
+    }
+
+    .interactive-scene[data-hover="car"] .object-car,
+    .interactive-scene[data-hover="can"] .object-can,
+    .interactive-scene[data-hover="button"] .object-button,
+    .interactive-scene[data-hover="paper"] .object-paper {
+      opacity: 1;
+      filter: drop-shadow(0 0 3px rgba(255,255,255,.6));
+    }
+
+    .item-hitbox {
+      position: absolute;
+      z-index: 2;
+      display: block;
+      padding: 0;
+      border: 0;
+      border-radius: 4px;
+      background: transparent;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .item-car { left: 2.3%; top: 42.8%; width: 60.5%; height: 46.4%; }
+    .item-can { z-index: 4; left: 76%; top: 59.3%; width: 7%; height: 9%; }
+    .item-button { z-index: 4; left: 67.1%; top: 82.4%; width: 8%; height: 9%; }
+    .item-paper { z-index: 4; left: 42.6%; top: 78.7%; width: 12%; height: 14%; }
+
+    .scene-stage {
+      --zoom: 1.9;
+      background: #fff;
+      cursor: crosshair;
+      touch-action: none;
+    }
+
+    .scene-art {
+      z-index: 1;
+      transform: scale(var(--zoom));
+      transform-origin: center;
+      pointer-events: none;
+      will-change: transform;
+    }
+
+    .back-button {
+      position: absolute;
+      z-index: 5;
+      top: 2.5%;
+      left: 2%;
+      display: grid;
+      width: clamp(32px, 5vw, 48px);
+      aspect-ratio: 1;
+      padding: 0;
+      place-items: center;
+      border: 1px solid rgba(255,255,255,.65);
+      border-radius: 50%;
+      background: rgba(32, 30, 28, .52);
+      cursor: pointer;
+      backdrop-filter: blur(4px);
+    }
+
+    .back-button::before {
+      width: 28%;
+      height: 28%;
+      border-bottom: 2px solid #fff;
+      border-left: 2px solid #fff;
+      content: "";
+      transform: translateX(2px) rotate(45deg);
+    }
+
+    .item-dialog {
+      width: min(390px, calc(100vw - 40px));
+      padding: 12px;
+      border: 1px solid rgba(255,255,255,.75);
+      border-radius: 14px;
+      background: #858585;
+      box-shadow: 0 20px 70px rgba(0,0,0,.3);
+    }
+
+    .item-dialog::backdrop {
+      background: rgba(20, 20, 20, .58);
+      backdrop-filter: blur(3px);
+    }
+
+    .detail-crop {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1.4;
+      overflow: hidden;
+      border-radius: 8px;
+      background: #858585;
+    }
+
+    .detail-crop img {
+      position: absolute;
+      width: 500%;
+      max-width: none;
+      height: auto;
+      pointer-events: none;
+    }
+
+    @media (max-width: 600px) {
+      .site-shell {
+        width: min(calc(100vw - 20px), calc((100vh - 20px) * 1.4140625));
+        margin: 10px;
+      }
+
+      .back-button { top: 2%; left: 2%; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="site-shell">
+    <section class="screen active" id="welcome-screen" aria-label="开场">
+      <div class="art-stage">
+        <img class="full-art" src="assets/start-frame.png" alt="">
+        <button class="arrow-hitbox" id="start-button" type="button" aria-label="开始"></button>
+        <img class="full-art arrow-art" src="assets/arrow.png" alt="">
+      </div>
+    </section>
+
+    <section class="screen" id="background-screen" aria-label="场景">
+      <div class="art-stage interactive-scene" id="yard-stage" data-hover="">
+        <img class="full-art" src="assets/car-yard.png" alt="场景">
+        <img class="full-art object-art object-car" src="assets/car.png" alt="">
+        <img class="full-art object-art object-can" src="assets/can.png" alt="">
+        <img class="full-art object-art object-button" src="assets/button.png" alt="">
+        <img class="full-art object-art object-paper" src="assets/paper.png" alt="">
+        <button class="item-hitbox item-car" type="button" data-item="car" aria-label="汽车"></button>
+        <button class="item-hitbox item-can" type="button" data-item="can" aria-label="易拉罐"></button>
+        <button class="item-hitbox item-button" type="button" data-item="button" aria-label="纽扣"></button>
+        <button class="item-hitbox item-paper" type="button" data-item="paper" aria-label="书页"></button>
+        <button class="back-button" id="to-start" type="button" aria-label="返回"></button>
+      </div>
+    </section>
+
+    <section class="screen" id="doll-screen" aria-label="娃娃场景">
+      <div class="art-stage doll-stage scene-stage" id="doll-stage" style="--zoom: 1.9;">
+        <img class="full-art scene-art" src="assets/doll-scene.png" alt="娃娃场景">
+        <button class="back-button" id="back-from-doll" type="button" aria-label="返回"></button>
+      </div>
+    </section>
+
+    <section class="screen" id="car-screen" aria-label="汽车场景">
+      <div class="art-stage scene-stage" id="car-stage" style="--zoom: 1.9;">
+        <img class="full-art scene-art" src="assets/car-scene.png" alt="车内场景">
+        <button class="back-button" id="back-to-yard" type="button" aria-label="返回"></button>
+      </div>
+    </section>
+  </main>
+
+  <dialog class="item-dialog" id="item-dialog" aria-label="物品">
+    <div class="detail-crop"><img id="detail-image" src="" alt=""></div>
+  </dialog>
+
+  <script>
+    (() => {
+      const welcomeScreen = document.getElementById("welcome-screen");
+      const backgroundScreen = document.getElementById("background-screen");
+      const dollScreen = document.getElementById("doll-screen");
+      const carScreen = document.getElementById("car-screen");
+      const yardStage = document.getElementById("yard-stage");
+      const carStage = document.getElementById("car-stage");
+      const dollStage = document.getElementById("doll-stage");
+      const itemDialog = document.getElementById("item-dialog");
+      const detailImage = document.getElementById("detail-image");
+      const sceneStages = [carStage, dollStage];
+      const objectItems = {
+        can: { image: "assets/can.png", focus: [864 / 1086, 492 / 768] },
+        button: { image: "assets/button.png", focus: [772 / 1086, 675 / 768] },
+        paper: { image: "assets/paper.png", focus: [529 / 1086, 658 / 768] }
+      };
+
+      function showScreen(screen) {
+        for (const section of [welcomeScreen, backgroundScreen, dollScreen, carScreen]) {
+          section.classList.toggle("active", section === screen);
+        }
+      }
+
+      document.getElementById("start-button").addEventListener("click", () => {
+        showScreen(backgroundScreen);
+      });
+
+      function setHover(item) {
+        yardStage.dataset.hover = item;
+      }
+
+      yardStage.querySelectorAll(".item-hitbox").forEach((button) => {
+        const item = button.dataset.item;
+        button.addEventListener("pointerenter", () => setHover(item));
+        button.addEventListener("pointerleave", () => setHover(""));
+        button.addEventListener("focus", () => setHover(item));
+        button.addEventListener("blur", () => setHover(""));
+        button.addEventListener("click", () => {
+          if (item === "car") {
+            showScreen(carScreen);
+            enterScene(carStage);
+            return;
+          }
+
+          if (item === "button") {
+            showScreen(dollScreen);
+            enterScene(dollStage);
+            return;
+          }
+
+          const object = objectItems[item];
+          detailImage.src = object.image;
+          detailImage.alt = "";
+          detailImage.style.left = `calc(50% - ${object.focus[0] * 500}%)`;
+          detailImage.style.top = `calc(50% - ${object.focus[1] * 353.59116}%)`;
+          itemDialog.showModal();
+        });
+      });
+
+      itemDialog.addEventListener("click", (event) => {
+        if (event.target === itemDialog) itemDialog.close();
+      });
+
+      let zoom = 1.9;
+      let frameId = 0;
+      let lastFrameTime = 0;
+      let activeStage = null;
+
+      function setZoom(value) {
+        zoom = Math.max(1, value);
+        if (activeStage) activeStage.style.setProperty("--zoom", zoom.toFixed(3));
+      }
+
+      function enterScene(stage) {
+        stopZoom();
+        activeStage = stage;
+        setZoom(1.9);
+      }
+
+      function stopZoom() {
+        if (frameId) window.cancelAnimationFrame(frameId);
+        frameId = 0;
+        lastFrameTime = 0;
+      }
+
+      function zoomFrame(time) {
+        if (!lastFrameTime) lastFrameTime = time;
+        const elapsed = Math.min(time - lastFrameTime, 50);
+        lastFrameTime = time;
+        setZoom(zoom - elapsed * 0.00045);
+        if (zoom > 1) {
+          frameId = window.requestAnimationFrame(zoomFrame);
+        } else {
+          stopZoom();
+        }
+      }
+
+      function releaseZoom(event) {
+        if (event.pointerType === "mouse" && event.button !== 2) return;
+        stopZoom();
+      }
+
+      sceneStages.forEach((stage) => {
+        stage.addEventListener("contextmenu", (event) => event.preventDefault());
+        stage.addEventListener("pointerdown", (event) => {
+          if (stage !== activeStage || event.button !== 2 || zoom <= 1) return;
+          event.preventDefault();
+          stopZoom();
+          stage.setPointerCapture(event.pointerId);
+          frameId = window.requestAnimationFrame(zoomFrame);
+        });
+        stage.addEventListener("pointerup", releaseZoom);
+        stage.addEventListener("pointercancel", stopZoom);
+        stage.addEventListener("lostpointercapture", stopZoom);
+      });
+
+      document.getElementById("back-to-yard").addEventListener("click", () => {
+        stopZoom();
+        activeStage = null;
+        showScreen(backgroundScreen);
+        setHover("");
+      });
+
+      document.getElementById("to-start").addEventListener("click", () => {
+        showScreen(welcomeScreen);
+      });
+
+      document.getElementById("back-from-doll").addEventListener("click", () => {
+        stopZoom();
+        activeStage = null;
+        showScreen(backgroundScreen);
+      });
+    })();
+  </script>
+</body>
+</html>
